@@ -11,4 +11,7 @@
 - Bei Änderung der Aktorzuordnung wird der vorherige Aktor nicht mehr angesteuert; gegebenenfalls vorher manuell ausschalten.
 - Shelly und xComfort benötigen keine getrennte Auswahl, sofern die gewählte Variable über RequestAction schaltbar ist. Geräte mit abweichenden Variablentypen sind nicht unterstützt.
 - Schaltbestätigung wird anhand des gemeldeten Istzustands geprüft; erneute Versuche frühestens nach fünf Sekunden.
+- Watchdog: Prüfung im Sekundentakt ausschließlich bei Soll-/Ist-Abweichung; bei Übereinstimmung sofortige Deaktivierung. Änderungen der Aktorvariable lösen über VM_UPDATE eine erneute Prüfung aus.
+- Ablauf-Timer: ausschließlich während Einschaltverzögerung und Nachlauf aktiv. Im stabilen Zustand sind beide Timer deaktiviert.
+- Die Überwachung setzt eine zuverlässige Zustandsrückmeldung des Aktors voraus und erkennt keinen mechanischen Motordefekt.
 - PHP-Syntax geprüft; ein Test an einer laufenden IP-Symcon-Installation mit realen Aktoren steht noch aus.

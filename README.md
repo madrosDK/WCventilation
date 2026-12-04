@@ -8,3 +8,5 @@ ZIP entpacken und den enthaltenen Library-Inhalt als lokales Modul in IP-Symcon 
 Im WebFront stehen Einschaltverzögerung (Standard 0 min), Nachlaufzeit (Standard 5 min), Gebläsezustand, Status und Restzeit (Sekunden) zur Verfügung. Zeiten sind in ganzen Minuten von 0 bis 1440 einstellbar. Für mehrere WCs jeweils eine eigene Instanz erstellen.
 
 Siehe docs/Konfiguration.md.
+
+Der Watchdog arbeitet ereignisgesteuert und aktiviert seinen Timer nur bei einer Abweichung. Der Ablauf-Timer läuft nur während einer aktiven Verzögerung oder eines Nachlaufs.

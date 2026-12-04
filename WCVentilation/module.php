@@ -14,6 +14,7 @@ class WCVentilation extends IPSModule
         $this->RegisterAttributeBoolean('Initialized', false);
         $this->RegisterAttributeInteger('LastCommand', 0);
         $this->RegisterTimer('Control', 0, 'WCV_Tick($_IPS["TARGET"]);');
+        $this->RegisterTimer('Watchdog', 0, 'WCV_Tick($_IPS["TARGET"]);');
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
         if (!IPS_VariableProfileExists('WCV.Minutes')) {
             IPS_CreateVariableProfile('WCV.Minutes', 1);
@@ -40,6 +41,8 @@ class WCVentilation extends IPSModule
     public function ApplyChanges()
     {
         parent::ApplyChanges();
+        $this->SetTimerInterval('Control', 0);
+        $this->SetTimerInterval('Watchdog', 0);
         $old = $this->ReadAttributeInteger('BoundTrigger');
         $oldFan = $this->ReadAttributeInteger('BoundFan');
         foreach (array_unique([$old, $oldFan]) as $id) {
@@ -64,7 +67,6 @@ class WCVentilation extends IPSModule
         $this->RegisterMessage($trigger, VM_UPDATE);
         $this->RegisterMessage($fan, VM_UPDATE);
         $this->SetStatus(102);
-        $this->SetTimerInterval('Control', 1000);
         if (IPS_GetKernelRunlevel() === KR_READY) $this->Tick();
     }
 
@@ -96,13 +98,18 @@ class WCVentilation extends IPSModule
     {
         if (IPS_GetKernelRunlevel() !== KR_READY) return;
         $lock = 'WCV_' . $this->InstanceID;
-        if (!IPS_SemaphoreEnter($lock, 0)) return;
+        if (!IPS_SemaphoreEnter($lock, 5000)) {
+            $this->SetTimerInterval('Watchdog', 1000);
+            return;
+        }
         try { $this->Control(); } finally { IPS_SemaphoreLeave($lock); }
     }
 
     private function Control()
     {
         if (!$this->Valid()) {
+            $this->SetTimerInterval('Control', 0);
+            $this->SetTimerInterval('Watchdog', 0);
             $this->SetStatus(201);
             $this->SetValue('State', 'Konfiguration prüfen');
             $this->SetValue('Remaining', 0);
@@ -113,6 +120,7 @@ class WCVentilation extends IPSModule
         $fanID = $this->ReadPropertyInteger('FanID');
         $actual = GetValueBoolean($fanID);
         $phase = $this->ReadAttributeInteger('Phase');
+        $previousDesired = $phase === 2 || $phase === 3;
         $since = $this->ReadAttributeInteger('Since');
         $last = $this->ReadAttributeBoolean('LastTrigger');
         if (!$this->ReadAttributeBoolean('Initialized')) {
@@ -134,11 +142,14 @@ class WCVentilation extends IPSModule
             if ($remaining === 0) $phase = 0;
         }
         $desired = $phase === 2 || $phase === 3;
+        if ($desired !== $previousDesired) $this->WriteAttributeInteger('LastCommand', 0);
         $this->WriteAttributeInteger('Phase', $phase);
         $this->WriteAttributeInteger('Since', $since);
         $this->WriteAttributeBoolean('LastTrigger', $trigger);
         $label = ['Aus', 'Einschaltverzögerung', 'In Betrieb', 'Nachlauf'][$phase];
+        $this->SetTimerInterval('Control', ($phase === 1 || $phase === 3) ? 1000 : 0);
         if ($actual !== $desired) {
+            $this->SetTimerInterval('Watchdog', 1000);
             if ($now - $this->ReadAttributeInteger('LastCommand') >= 5) {
                 $this->WriteAttributeInteger('LastCommand', $now);
                 try {
@@ -148,8 +159,10 @@ class WCVentilation extends IPSModule
                 }
             }
             $actual = GetValueBoolean($fanID);
-        } else {
+        }
+        if ($actual === $desired) {
             $this->WriteAttributeInteger('LastCommand', 0);
+            $this->SetTimerInterval('Watchdog', 0);
         }
         $this->SetStatus($actual === $desired ? 102 : 202);
         $this->SetValue('FanState', $actual);
