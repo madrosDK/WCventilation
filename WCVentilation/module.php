@@ -16,26 +16,40 @@ class WCVentilation extends IPSModule
         $this->RegisterTimer('Control', 0, 'WCV_Tick($_IPS["TARGET"]);');
         $this->RegisterTimer('Watchdog', 0, 'WCV_Tick($_IPS["TARGET"]);');
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
-        if (!IPS_VariableProfileExists('WCV.Minutes')) {
-            IPS_CreateVariableProfile('WCV.Minutes', 1);
-            IPS_SetVariableProfileValues('WCV.Minutes', 0, 1440, 1);
-            IPS_SetVariableProfileText('WCV.Minutes', '', ' min');
+        if (!IPS_VariableProfileExists('WCV.MinutesFloat')) {
+            IPS_CreateVariableProfile('WCV.MinutesFloat', 2);
         }
+        IPS_SetVariableProfileValues('WCV.MinutesFloat', 0, 1440, 0.5);
+        IPS_SetVariableProfileDigits('WCV.MinutesFloat', 1);
+        IPS_SetVariableProfileText('WCV.MinutesFloat', '', ' min');
         if (!IPS_VariableProfileExists('WCV.Seconds')) {
             IPS_CreateVariableProfile('WCV.Seconds', 1);
             IPS_SetVariableProfileText('WCV.Seconds', '', ' s');
         }
-        $newDelay = @$this->GetIDForIdent('StartDelay') === false || !@$this->GetIDForIdent('StartDelay');
-        $newRun = @$this->GetIDForIdent('Overrun') === false || !@$this->GetIDForIdent('Overrun');
-        $this->RegisterVariableInteger('StartDelay', 'Einschaltverzögerung', 'WCV.Minutes', 10);
-        $this->RegisterVariableInteger('Overrun', 'Nachlaufzeit', 'WCV.Minutes', 20);
+        $this->RegisterMinuteSetting('StartDelay', 'Einschaltverzögerung', 10, 0.0);
+        $this->RegisterMinuteSetting('Overrun', 'Nachlaufzeit', 20, 5.0);
         $this->RegisterVariableBoolean('FanState', 'Gebläse', '~Switch', 30);
         $this->RegisterVariableString('State', 'Status', '', 40);
         $this->RegisterVariableInteger('Remaining', 'Restzeit', 'WCV.Seconds', 50);
-        if ($newDelay) $this->SetValue('StartDelay', 0);
-        if ($newRun) $this->SetValue('Overrun', 5);
         $this->EnableAction('StartDelay');
         $this->EnableAction('Overrun');
+    }
+
+    private function RegisterMinuteSetting(string $ident, string $name, int $position, float $default): void
+    {
+        $id = @IPS_GetObjectIDByIdent($ident, $this->InstanceID);
+        if ($id && IPS_GetVariable($id)['VariableType'] === 1) {
+            // Preserve the original object and its archive; migrate the value.
+            $default = (float)GetValue($id);
+            $this->DisableAction($ident);
+            IPS_SetIdent($id, $ident . 'Legacy');
+            IPS_SetHidden($id, true);
+        } elseif (!$id) {
+            $legacy = @IPS_GetObjectIDByIdent($ident . 'Legacy', $this->InstanceID);
+            if ($legacy) $default = (float)GetValue($legacy);
+        }
+        $this->RegisterVariableFloat($ident, $name, 'WCV.MinutesFloat', $position);
+        if (!$id || IPS_GetVariable($id)['VariableType'] === 1) $this->SetValue($ident, $default);
     }
 
     public function ApplyChanges()
@@ -89,8 +103,8 @@ class WCVentilation extends IPSModule
     public function RequestAction($Ident, $Value)
     {
         if (!in_array($Ident, ['StartDelay', 'Overrun'], true)) throw new Exception('Ungültige Aktion');
-        if (!is_numeric($Value) || (int)$Value != $Value || $Value < 0 || $Value > 1440) throw new Exception('0 bis 1440 ganze Minuten erforderlich');
-        $this->SetValue($Ident, (int)$Value);
+        if (!is_numeric($Value) || !is_finite((float)$Value) || $Value < 0 || $Value > 1440 || abs((float)$Value * 2 - round((float)$Value * 2)) > 0.000001) throw new Exception('0 bis 1440 Minuten in 0,5-Minuten-Schritten erforderlich');
+        $this->SetValue($Ident, round((float)$Value * 2) / 2.0);
         $this->Tick();
     }
 
@@ -134,11 +148,11 @@ class WCVentilation extends IPSModule
         }
         $remaining = 0;
         if ($phase === 1) {
-            $remaining = max(0, $since + 60 * $this->GetValue('StartDelay') - $now);
+            $remaining = max(0, $since + (int)round(60 * $this->GetValue('StartDelay')) - $now);
             if ($remaining === 0) $phase = 2;
         }
         if ($phase === 3) {
-            $remaining = max(0, $since + 60 * $this->GetValue('Overrun') - $now);
+            $remaining = max(0, $since + (int)round(60 * $this->GetValue('Overrun')) - $now);
             if ($remaining === 0) $phase = 0;
         }
         $desired = $phase === 2 || $phase === 3;

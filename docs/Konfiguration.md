@@ -15,3 +15,6 @@
 - Ablauf-Timer: ausschließlich während Einschaltverzögerung und Nachlauf aktiv. Im stabilen Zustand sind beide Timer deaktiviert.
 - Die Überwachung setzt eine zuverlässige Zustandsrückmeldung des Aktors voraus und erkennt keinen mechanischen Motordefekt.
 - PHP-Syntax geprüft; ein Test an einer laufenden IP-Symcon-Installation mit realen Aktoren steht noch aus.
+
+- Zeitwerte: 0 bis 1440 Minuten in Schritten von 0,5 Minuten (30 Sekunden), Anzeige mit einer Nachkommastelle.
+- Update von 1.0/1.1: Zeitwerte werden in neue Float-Variablen übernommen. Alte Integer-Variablen bleiben ausgeblendet und ohne Standardaktion erhalten. Manuelle WebFront-/IPSView-Verknüpfungen auf die alten IDs müssen auf die neuen Variablen umgestellt werden.
