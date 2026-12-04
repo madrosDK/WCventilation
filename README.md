@@ -1,0 +1,10 @@
+# WCVentilation – WC Lüftung
+
+IP-Symcon-Modul für die zeitgesteuerte Kopplung eines Auslösers (z. B. Licht) und eines Gebläses. Unterstützt Shelly und xComfort über deren schaltbare Boolean-Statusvariablen und die native IP-Symcon-Variablenaktion.
+
+## Installation
+ZIP entpacken und den enthaltenen Library-Inhalt als lokales Modul in IP-Symcon bereitstellen. Instanz „WC Lüftung“ hinzufügen. Im Konfigurationsformular die tatsächliche Boolean-Statusvariable des Auslösers und die schaltbare Boolean-Variable des Gebläses auswählen. Einstellungen übernehmen.
+
+Im WebFront stehen Einschaltverzögerung (Standard 0 min), Nachlaufzeit (Standard 5 min), Gebläsezustand, Status und Restzeit (Sekunden) zur Verfügung. Zeiten sind in ganzen Minuten von 0 bis 1440 einstellbar. Für mehrere WCs jeweils eine eigene Instanz erstellen.
+
+Siehe docs/Konfiguration.md.

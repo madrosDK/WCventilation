@@ -1,0 +1,41 @@
+{
+  "elements": [
+    {
+      "type": "Label",
+      "caption": "WC Lüftung – Schaltvariablen auswählen"
+    },
+    {
+      "type": "SelectVariable",
+      "name": "TriggerID",
+      "caption": "Auslösender Aktor (z. B. Licht)"
+    },
+    {
+      "type": "SelectVariable",
+      "name": "FanID",
+      "caption": "Gebläse – schaltbare Boolean-Variable"
+    }
+  ],
+  "actions": [
+    {
+      "type": "Label",
+      "caption": "Einschaltverzögerung und Nachlaufzeit werden direkt in der Visualisierung eingestellt."
+    }
+  ],
+  "status": [
+    {
+      "code": 102,
+      "icon": "active",
+      "caption": "Aktiv"
+    },
+    {
+      "code": 201,
+      "icon": "error",
+      "caption": "Schaltvariablen fehlen oder sind ungültig"
+    },
+    {
+      "code": 202,
+      "icon": "error",
+      "caption": "Gebläse konnte nicht geschaltet werden"
+    }
+  ]
+}

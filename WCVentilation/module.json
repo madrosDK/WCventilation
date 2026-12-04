@@ -1,0 +1,13 @@
+{
+  "id": "{7E0F80E3-9C67-4E0B-B51D-840E9597677D}",
+  "name": "WCVentilation",
+  "type": 3,
+  "vendor": "",
+  "aliases": [
+    "WC Lüftung"
+  ],
+  "parentRequirements": [],
+  "childRequirements": [],
+  "implemented": [],
+  "prefix": "WCV"
+}

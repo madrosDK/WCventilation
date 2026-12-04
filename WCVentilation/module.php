@@ -1,0 +1,159 @@
+<?php
+class WCVentilation extends IPSModule
+{
+    public function Create()
+    {
+        parent::Create();
+        $this->RegisterPropertyInteger('TriggerID', 0);
+        $this->RegisterPropertyInteger('FanID', 0);
+        $this->RegisterAttributeInteger('BoundTrigger', 0);
+        $this->RegisterAttributeInteger('BoundFan', 0);
+        $this->RegisterAttributeInteger('Phase', 0); // 0 off, 1 delay, 2 running, 3 overrun
+        $this->RegisterAttributeInteger('Since', 0);
+        $this->RegisterAttributeBoolean('LastTrigger', false);
+        $this->RegisterAttributeBoolean('Initialized', false);
+        $this->RegisterAttributeInteger('LastCommand', 0);
+        $this->RegisterTimer('Control', 0, 'WCV_Tick($_IPS["TARGET"]);');
+        $this->RegisterMessage(0, IPS_KERNELMESSAGE);
+        if (!IPS_VariableProfileExists('WCV.Minutes')) {
+            IPS_CreateVariableProfile('WCV.Minutes', 1);
+            IPS_SetVariableProfileValues('WCV.Minutes', 0, 1440, 1);
+            IPS_SetVariableProfileText('WCV.Minutes', '', ' min');
+        }
+        if (!IPS_VariableProfileExists('WCV.Seconds')) {
+            IPS_CreateVariableProfile('WCV.Seconds', 1);
+            IPS_SetVariableProfileText('WCV.Seconds', '', ' s');
+        }
+        $newDelay = @$this->GetIDForIdent('StartDelay') === false || !@$this->GetIDForIdent('StartDelay');
+        $newRun = @$this->GetIDForIdent('Overrun') === false || !@$this->GetIDForIdent('Overrun');
+        $this->RegisterVariableInteger('StartDelay', 'Einschaltverzögerung', 'WCV.Minutes', 10);
+        $this->RegisterVariableInteger('Overrun', 'Nachlaufzeit', 'WCV.Minutes', 20);
+        $this->RegisterVariableBoolean('FanState', 'Gebläse', '~Switch', 30);
+        $this->RegisterVariableString('State', 'Status', '', 40);
+        $this->RegisterVariableInteger('Remaining', 'Restzeit', 'WCV.Seconds', 50);
+        if ($newDelay) $this->SetValue('StartDelay', 0);
+        if ($newRun) $this->SetValue('Overrun', 5);
+        $this->EnableAction('StartDelay');
+        $this->EnableAction('Overrun');
+    }
+
+    public function ApplyChanges()
+    {
+        parent::ApplyChanges();
+        $old = $this->ReadAttributeInteger('BoundTrigger');
+        $oldFan = $this->ReadAttributeInteger('BoundFan');
+        foreach (array_unique([$old, $oldFan]) as $id) {
+            if ($id > 0) $this->UnregisterMessage($id, VM_UPDATE);
+        }
+        $trigger = $this->ReadPropertyInteger('TriggerID');
+        $fan = $this->ReadPropertyInteger('FanID');
+        if ($trigger !== $old || $fan !== $oldFan) {
+            $this->WriteAttributeBoolean('Initialized', false);
+            $this->WriteAttributeInteger('Phase', 0);
+            $this->WriteAttributeInteger('LastCommand', 0);
+        }
+        $this->WriteAttributeInteger('BoundTrigger', $trigger);
+        $this->WriteAttributeInteger('BoundFan', $fan);
+        if (!$this->Valid()) {
+            $this->SetTimerInterval('Control', 0);
+            $this->SetStatus(201);
+            $this->SetValue('State', 'Konfiguration prüfen');
+            $this->SetValue('Remaining', 0);
+            return;
+        }
+        $this->RegisterMessage($trigger, VM_UPDATE);
+        $this->RegisterMessage($fan, VM_UPDATE);
+        $this->SetStatus(102);
+        $this->SetTimerInterval('Control', 1000);
+        if (IPS_GetKernelRunlevel() === KR_READY) $this->Tick();
+    }
+
+    private function Valid(): bool
+    {
+        $t = $this->ReadPropertyInteger('TriggerID');
+        $f = $this->ReadPropertyInteger('FanID');
+        if ($t <= 0 || $f <= 0 || $t === $f || !IPS_VariableExists($t) || !IPS_VariableExists($f)) return false;
+        if (IPS_GetParent($t) === $this->InstanceID || IPS_GetParent($f) === $this->InstanceID) return false;
+        $v = IPS_GetVariable($f);
+        return IPS_GetVariable($t)['VariableType'] === 0 && $v['VariableType'] === 0 && ($v['VariableAction'] > 0 || $v['VariableCustomAction'] > 0);
+    }
+
+    public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
+    {
+        if ($Message === IPS_KERNELMESSAGE && IPS_GetKernelRunlevel() === KR_READY) $this->ApplyChanges();
+        if ($Message === VM_UPDATE && ($Data[1] ?? false)) $this->Tick();
+    }
+
+    public function RequestAction($Ident, $Value)
+    {
+        if (!in_array($Ident, ['StartDelay', 'Overrun'], true)) throw new Exception('Ungültige Aktion');
+        if (!is_numeric($Value) || (int)$Value != $Value || $Value < 0 || $Value > 1440) throw new Exception('0 bis 1440 ganze Minuten erforderlich');
+        $this->SetValue($Ident, (int)$Value);
+        $this->Tick();
+    }
+
+    public function Tick()
+    {
+        if (IPS_GetKernelRunlevel() !== KR_READY) return;
+        $lock = 'WCV_' . $this->InstanceID;
+        if (!IPS_SemaphoreEnter($lock, 0)) return;
+        try { $this->Control(); } finally { IPS_SemaphoreLeave($lock); }
+    }
+
+    private function Control()
+    {
+        if (!$this->Valid()) {
+            $this->SetStatus(201);
+            $this->SetValue('State', 'Konfiguration prüfen');
+            $this->SetValue('Remaining', 0);
+            return;
+        }
+        $now = time();
+        $trigger = GetValueBoolean($this->ReadPropertyInteger('TriggerID'));
+        $fanID = $this->ReadPropertyInteger('FanID');
+        $actual = GetValueBoolean($fanID);
+        $phase = $this->ReadAttributeInteger('Phase');
+        $since = $this->ReadAttributeInteger('Since');
+        $last = $this->ReadAttributeBoolean('LastTrigger');
+        if (!$this->ReadAttributeBoolean('Initialized')) {
+            $phase = $trigger ? ($actual ? 2 : 1) : 0;
+            $since = $now;
+            $this->WriteAttributeBoolean('Initialized', true);
+        } elseif ($trigger !== $last) {
+            if ($trigger) $phase = ($phase === 3 || $phase === 2) ? 2 : 1;
+            else $phase = ($phase === 2) ? 3 : 0;
+            $since = $now;
+        }
+        $remaining = 0;
+        if ($phase === 1) {
+            $remaining = max(0, $since + 60 * $this->GetValue('StartDelay') - $now);
+            if ($remaining === 0) $phase = 2;
+        }
+        if ($phase === 3) {
+            $remaining = max(0, $since + 60 * $this->GetValue('Overrun') - $now);
+            if ($remaining === 0) $phase = 0;
+        }
+        $desired = $phase === 2 || $phase === 3;
+        $this->WriteAttributeInteger('Phase', $phase);
+        $this->WriteAttributeInteger('Since', $since);
+        $this->WriteAttributeBoolean('LastTrigger', $trigger);
+        $label = ['Aus', 'Einschaltverzögerung', 'In Betrieb', 'Nachlauf'][$phase];
+        if ($actual !== $desired) {
+            if ($now - $this->ReadAttributeInteger('LastCommand') >= 5) {
+                $this->WriteAttributeInteger('LastCommand', $now);
+                try {
+                    if (RequestAction($fanID, $desired) === false) throw new Exception('Schaltaktion fehlgeschlagen');
+                } catch (Throwable $e) {
+                    $this->SendDebug('Schaltfehler', $e->getMessage(), 0);
+                }
+            }
+            $actual = GetValueBoolean($fanID);
+        } else {
+            $this->WriteAttributeInteger('LastCommand', 0);
+        }
+        $this->SetStatus($actual === $desired ? 102 : 202);
+        $this->SetValue('FanState', $actual);
+        $this->SetValue('State', $label . ($actual !== $desired ? ' – warte auf Schaltbestätigung' : ''));
+        $this->SetValue('Remaining', $remaining);
+    }
+}

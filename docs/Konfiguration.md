@@ -1,0 +1,14 @@
+# Konfiguration und Verhalten
+
+- Auslöser: Boolean-Statusvariable des Lichtaktors oder eines anderen Schalters.
+- Gebläse: Boolean-Variable mit funktionierender Standard- oder benutzerdefinierter Variablenaktion. Nicht dieselbe Variable wie der Auslöser.
+- Das Modul schaltet ausschließlich das Gebläse, niemals den Auslöser.
+- Bei Licht AUS vor Ablauf der Einschaltverzögerung wird der Start verworfen; kein Nachlauf.
+- Bei Licht AUS nach Gebläsestart beginnt der Nachlauf. Bei erneutem Licht EIN während des Nachlaufs bleibt das Gebläse eingeschaltet. Beim nächsten AUS beginnt der Nachlauf erneut.
+- Änderungen an Zeitwerten werden auch auf laufende Verzögerungen angewendet, bezogen auf deren ursprünglichen Startzeitpunkt.
+- Der Zustand bleibt bei unveränderter Konfiguration über einen Neustart erhalten. Während eines Serverausfalls können Schaltvorgänge nicht erfasst werden; nach Neustart wird der aktuelle Auslöserzustand ausgewertet.
+- Bei erstmaliger Einrichtung mit Licht AUS wird das Gebläse ausgeschaltet. Das Modul übernimmt die alleinige Steuerung des Gebläses; externe Schaltbefehle werden entsprechend dem Sollzustand korrigiert.
+- Bei Änderung der Aktorzuordnung wird der vorherige Aktor nicht mehr angesteuert; gegebenenfalls vorher manuell ausschalten.
+- Shelly und xComfort benötigen keine getrennte Auswahl, sofern die gewählte Variable über RequestAction schaltbar ist. Geräte mit abweichenden Variablentypen sind nicht unterstützt.
+- Schaltbestätigung wird anhand des gemeldeten Istzustands geprüft; erneute Versuche frühestens nach fünf Sekunden.
+- PHP-Syntax geprüft; ein Test an einer laufenden IP-Symcon-Installation mit realen Aktoren steht noch aus.
