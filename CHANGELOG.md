@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3 – 2026-12-04
+- Binäreingänge ausdrücklich als Auslöser dokumentiert und im Formular bezeichnet; vorhandene Unterstützung lesbarer Boolean-Variablen bleibt erhalten.
+- Option zur Invertierung des Auslösers.
+- Bei Erstinitialisierung wird die Einschaltverzögerung auch bei bereits aktivem Ausgang eingehalten.
+- Anleitung zur Entkopplung von Eingang und Ausgang bei Shelly und xComfort.
+- Bestehende IDs und Zeitwerte bleiben unverändert.
+
 ## 1.2 – 2026-12-04
 - Einschaltverzögerung und Nachlauf in 0,5-Minuten-Schritten mit einer Nachkommastelle.
 - Bestehende Zeitwerte werden übernommen; bisherige Integer-Variablen bleiben ausgeblendet erhalten, einschließlich Archiv. Neue Float-Variablen erhalten neue IDs.

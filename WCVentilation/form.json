@@ -2,17 +2,26 @@
   "elements": [
     {
       "type": "Label",
-      "caption": "WC Lüftung – Schaltvariablen auswählen"
+      "caption": "WC Lüftung – Eingang und Gebläse auswählen"
     },
     {
       "type": "SelectVariable",
       "name": "TriggerID",
-      "caption": "Auslösender Aktor (z. B. Licht)"
+      "caption": "Auslöser – Schalter, Binäreingang oder Lichtaktor"
+    },
+    {
+      "type": "CheckBox",
+      "name": "InvertTrigger",
+      "caption": "Auslöser invertieren (Eingang AUS = Lüftungsanforderung)"
     },
     {
       "type": "SelectVariable",
       "name": "FanID",
       "caption": "Gebläse – schaltbare Boolean-Variable"
+    },
+    {
+      "type": "Label",
+      "caption": "Bei gemeinsamem Shelly: Eingang als Schalter und Relais im Detached-Modus konfigurieren. Bei xComfort direkte Zuordnung zum Gebläse entfernen. Eingang und Ausgang müssen getrennte Statusvariablen sein."
     }
   ],
   "actions": [

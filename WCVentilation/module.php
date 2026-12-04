@@ -6,6 +6,7 @@ class WCVentilation extends IPSModule
         parent::Create();
         $this->RegisterPropertyInteger('TriggerID', 0);
         $this->RegisterPropertyInteger('FanID', 0);
+        $this->RegisterPropertyBoolean('InvertTrigger', false);
         $this->RegisterAttributeInteger('BoundTrigger', 0);
         $this->RegisterAttributeInteger('BoundFan', 0);
         $this->RegisterAttributeInteger('Phase', 0); // 0 off, 1 delay, 2 running, 3 overrun
@@ -130,7 +131,8 @@ class WCVentilation extends IPSModule
             return;
         }
         $now = time();
-        $trigger = GetValueBoolean($this->ReadPropertyInteger('TriggerID'));
+        // A maintained binary input is read only; no action is required.
+        $trigger = GetValueBoolean($this->ReadPropertyInteger('TriggerID')) !== $this->ReadPropertyBoolean('InvertTrigger');
         $fanID = $this->ReadPropertyInteger('FanID');
         $actual = GetValueBoolean($fanID);
         $phase = $this->ReadAttributeInteger('Phase');
@@ -138,7 +140,7 @@ class WCVentilation extends IPSModule
         $since = $this->ReadAttributeInteger('Since');
         $last = $this->ReadAttributeBoolean('LastTrigger');
         if (!$this->ReadAttributeBoolean('Initialized')) {
-            $phase = $trigger ? ($actual ? 2 : 1) : 0;
+            $phase = $trigger ? 1 : 0;
             $since = $now;
             $this->WriteAttributeBoolean('Initialized', true);
         } elseif ($trigger !== $last) {
